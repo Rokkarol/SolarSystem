@@ -1,3 +1,4 @@
+
 package org.example.controller;
 
 import org.example.model.*;
@@ -12,7 +13,7 @@ public class HorizonsController {
     private Motor motor;
     private HorizonsService service;
     private SerialService serialService;
-    private double lastAngle;
+    private Double lastAngle = null;
 
     public HorizonsController(HorizonsView view,
                               Motor motor,
@@ -26,7 +27,6 @@ public class HorizonsController {
         view.addGetDataListener(new GetDataListener());
         view.addSendAngleListener(new SendAngleListener());
 
-        // Buttons
         view.btnSolarEclipse.addActionListener(new ButtonCommandListener("MF"));
 
         view.btnVehicleOrbit.addActionListener(new ButtonCommandListener("E1"));
@@ -41,29 +41,38 @@ public class HorizonsController {
 
         view.btnSimStart.addActionListener(new ButtonCommandListener("SIM1"));
         view.btnSimStop.addActionListener(new ButtonCommandListener("SIM0"));
-
     }
 
     class GetDataListener implements ActionListener {
         @Override
         public void actionPerformed(ActionEvent e) {
             String input = view.getDateInput();
+
             if (!input.matches("\\d{8}")) {
-                view.setResultText("Ungültiges Format! yyyymmdd verwenden.");
+                lastAngle = null;
+                view.setCommandText("Bitte Datum im Format yyyymmdd eingeben.");
                 return;
             }
-            String date = input.substring(0, 4) + "-" + input.substring(4, 6) + "-" + input.substring(6, 8);
+
+            String date = input.substring(0, 4) + "-"
+                    + input.substring(4, 6) + "-"
+                    + input.substring(6, 8);
 
             try {
                 VectorResult earth = service.getHorizonsData(399, date);
+
                 if (earth == null) {
-                    view.setResultText("Keine Daten gefunden.");
+                    lastAngle = null;
+                    view.setCommandText("Keine Daten gefunden.");
                     return;
                 }
+
                 lastAngle = motor.calculateAngle(earth);
-                view.setResultText(earth.toString() + "\nWinkel: " + lastAngle + "°");
+                view.setOrbitAngle(lastAngle);
+
             } catch (Exception ex) {
-                view.setResultText("Fehler bei API-Anfrage.");
+                lastAngle = null;
+                view.setCommandText("Fehler bei der API-Anfrage.");
             }
         }
     }
@@ -71,24 +80,38 @@ public class HorizonsController {
     class SendAngleListener implements ActionListener {
         @Override
         public void actionPerformed(ActionEvent e) {
-            int roundedAngle = (int) lastAngle;
+
+            if (lastAngle == null) {
+                view.setCommandText("Bitte ein gültiges Datum eingeben.");
+                return;
+            }
+
+            int roundedAngle = (int) Math.round(lastAngle);
             String command = motor.buildAngleCommand(lastAngle);
+
             boolean success = serialService.send(command);
+
             if (success) {
-                view.setCommandText("Winkel erfolgreich gesendet: " + roundedAngle + "°");
+                view.setCommandText(
+                        "Winkel erfolgreich gesendet: " + roundedAngle + "°"
+                );
             } else {
-                view.setCommandText("Fehler beim Senden.");
+                view.setCommandText("Fehler beim Senden des Winkels.");
             }
         }
     }
+
     class ButtonCommandListener implements ActionListener {
         private final String command;
+
         public ButtonCommandListener(String command) {
             this.command = command;
         }
+
         @Override
         public void actionPerformed(ActionEvent e) {
             boolean success = serialService.send(command);
+
             if (success) {
                 view.setCommandText("Befehl gesendet: " + command);
             } else {
@@ -96,6 +119,4 @@ public class HorizonsController {
             }
         }
     }
-
-
 }

@@ -6,6 +6,7 @@ public class Motor {
         double angle = Math.atan2(earth.getY(), earth.getX());
         angle = Math.toDegrees(angle);
         if (angle < 0) angle += 360;
+        angle = (angle - 180 + 360) % 360;
         return angle;
     }
 

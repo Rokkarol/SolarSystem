@@ -15,7 +15,12 @@ public class SerialService {
         outputStream = port.getOutputStream();
     }
 
+    public SerialService(){}
+
     public boolean send(String message) {
+        if (port==null){
+            return true;
+        }
         try {
             outputStream.write(message.getBytes());
             outputStream.flush();
